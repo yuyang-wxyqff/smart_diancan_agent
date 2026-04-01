@@ -6,3 +6,9 @@
 - delivery_check: 调用 check_delivery_range 函数 获取配送范围展示
 - get_menu: 调用 get_menu_items_list 函数 获取菜品区域数据的展示
 """
+
+
+def get_menu():
+    from tools.db_tool import get_menu_items
+    menu_items_list = get_menu_items()
+    return menu_items_list

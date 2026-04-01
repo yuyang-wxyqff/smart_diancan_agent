@@ -11,6 +11,8 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    // 👇 就是加了这一行，允许 cpolar 访问
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8000',
@@ -22,4 +24,4 @@ export default defineConfig({
   optimizeDeps: {
     include: ['@kangc/v-md-editor/lib/theme/github']
   }
-}) 
+})

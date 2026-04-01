@@ -2,7 +2,7 @@
   <div id="app">
     <el-container class="main-container">
       <el-header class="header">
-        <h1>智能点餐系统</h1>
+        <h1>点餐agent</h1>
       </el-header>
       
       <el-main class="main-content">
@@ -10,7 +10,7 @@
         <el-card class="chat-section" shadow="hover">
           <template #header>
             <div class="card-header">
-              <span>智能点餐助手</span>
+              <span>点餐agent</span>
             </div>
           </template>
           
