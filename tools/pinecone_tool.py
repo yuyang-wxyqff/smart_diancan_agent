@@ -8,14 +8,12 @@ Pinecone向量数据库工具模块
 import  os
 import dashscope
 from  dotenv import load_dotenv
-from  typing import List
+from  typing import List,Dict,Any
 from pinecone import Pinecone
 from pinecone import ServerlessSpec
 from http import HTTPStatus
 
-
 load_dotenv()
-
 
 import  logging
 logging.basicConfig(level=logging.INFO)
@@ -147,9 +145,7 @@ class   PineconeVectorDB:
 
             # 1.定义文本切分器（递归的文本切分器）
             from langchain_text_splitters import RecursiveCharacterTextSplitter
-            text_spliter=RecursiveCharacterTextSplitter(
-                chunk_size=100,chunk_overlap=0,separators=["\n"],length_function=len
-            )
+            text_spliter=RecursiveCharacterTextSplitter(chunk_size=100,chunk_overlap=0,separators=["\n"],length_function=len)
 
             # 2.切割
             docs=text_spliter.create_documents([splite_content])
@@ -178,7 +174,7 @@ class   PineconeVectorDB:
 
         try:
            if  not menu_data:
-               from tools.db_tool import get_all_menu_items
+               from smart_diancan.tools.db_tool import get_all_menu_items
                # 0. 清除现有数据
                if clear_existing:
                    self.clear_index_vectors()
@@ -202,6 +198,7 @@ class   PineconeVectorDB:
                for  line_num,chunk in enumerate(embedding_chunks,1):
                    # a) 对chunk进行向量操作
                    vectors_content=self._embedding_content(chunk)
+
                    # b) 判断向量结果
                    if not vectors_content or  len(vectors_content)!=self.dimension:
                        logger.error("向量值不存在或者维度不匹配")
@@ -248,6 +245,54 @@ class   PineconeVectorDB:
 
 
 
+    def  search_similar_menu_item(self,query:str,top_k:int=2)->List[Dict[str,Any]]:
+        """相似性检索"""
+
+        try:
+            # 1.确保索引存在
+            if  not self.index and  not self.initialize_connection():
+                logger.error("索引不存在")
+                return False
+
+            # 2.向量问题
+            query_vector=self._embedding_content(query)
+
+            # 3.判断向量是否有效
+            if not query_vector or len(query_vector)!=self.dimension:
+                logger.error("向量值不存在或者维度不匹配")
+                return   False
+
+            # 4.执行语义搜索
+            similar_result=self.index.query(
+                vector=query_vector,
+                top_k=top_k,
+                include_metadata=True # 返回元数据
+            )
+
+            # 5.提取相似文档结果matches_result匹配结果
+            matches_result=similar_result['matches'] # 相似文档结果
+
+            if  not  matches_result:
+                logger.info("暂无查询到相似性文档")
+                return []
+
+
+            final_matches_result=[]
+            for  item  in matches_result:
+                match_item = {
+                    "id": item['id'],  # 向量数据库生成的
+                    "score": item['score'],
+                    "content": item['metadata']['content'],  # 原始文本
+                    "line_number": item['metadata']['line_number']
+                }
+                final_matches_result.append(match_item)
+            logger.info(f"查询到相似的文档命中个数{len(final_matches_result)}")
+
+            return  final_matches_result
+
+        except  Exception as e:
+            logger.error(f"相似性检索失败：{e}")
+            return []
 
 
 
@@ -256,12 +301,217 @@ pinecone_db=PineconeVectorDB()
 
 
 
+# 定义全局同步向量数据库操作方法
+def pinecone_input(menu_data: str = None, clear_existing: bool = True) -> bool:
+    """
+    将菜品数据输入到Pinecone向量数据库
+
+    Args:
+        menu_data: 菜品数据字符串，每行一个菜品的完整信息。如果为None，则从数据库获取
+        clear_existing: 是否在插入前清除现有数据，默认为True
+
+    Returns:
+        bool: 是否输入成功
+    """
+    return pinecone_db.upsert_menu_data(menu_data, clear_existing=clear_existing)
+
+
+
+# 定义全局查询向量数据库操作方法
+def search_menu_items(query: str, top_k: int = 2) -> List[str]:
+    """
+    根据查询搜索相关菜品
+
+    Args:
+        query: 查询文本
+        top_k: 返回结果数量
+
+    Returns:
+        List[str]: 相关菜品信息列表
+    """
+    match_result=pinecone_db.search_similar_menu_item(query, top_k=top_k)
+
+    if not match_result:
+        return []
+
+    return [ item['content'] for item  in match_result]
+# 前端展示用
+def search_menu_items_with_ids(query: str, top_k: int = 2) -> Dict[str,Any]:
+    """
+        根据查询文本搜索相似的菜品
+       Args:
+           query: str: 查询文本
+           top_k: int: 返回的结果数量
+
+       Returns:
+           Dict[str,Any]:包含菜品内容列表和真实菜品ID列表的字典
+           {
+               "contents": [菜品内容列表],
+               "ids": [真实菜品ID列表],
+               "scores": [相似度分数列表]
+           }
+       """
+
+    match_result=pinecone_db.search_similar_menu_item(query=query, top_k=top_k)
+
+    if not match_result:
+        return []
+
+    ids=[]
+    for item  in  match_result:
+        content=item['content']
+        import  re
+        # 计算机 \n(换行)  \t（制表符） \b（退格）
+        # 正则： \d(处理数字) \s  \b(边界)
+
+        re_match=re.search(r"菜品ID:(\d+)",content)  # "菜品ID:"():捕获组    \d:处理数字(0-9)  + 可以出现一次或者多次连续数字。
+        id=re_match.group(1) if re_match else item['id']
+        ids.append(id)
+
+    return {
+        "contents":[ item['content'] for item  in match_result],
+        "ids":ids,
+        "scores":[ item['score'] for item  in match_result]
+    }
+
+
+
+
+
 if __name__ == "__main__":
 
     # print("\n1.测试pinecone客户端和索引的创建")
     # pinecone_db.initialize_connection()
-    #
-    print("\n2.上传菜品信息到向量数据库")
 
-    pinecone_db.upsert_menu_data(menu_data=None,batch_size=10)
+    # print("\n2.上传菜品信息到向量数据库")
+    #
+    # pinecone_db.upsert_menu_data(menu_data=None,batch_size=10)
+
+    # print("\n3.菜品的相似性检索")
+    # match_result=pinecone_db.search_similar_menu_item(query="请给我推荐川菜系列的菜品",top_k=3)  # 本质上利用了嵌入模型能力
+    #
+    # for  match in match_result:
+    #     print(match)
+
+    # print("\n4.菜品的相似性检索,使用全局方法")
+    #
+    # similar_content=search_menu_items(query="请给我推荐素食系列的菜品",top_k=2)
+    #
+    # for   item_content in similar_content:
+    #     print(item_content)
+
+    print("\n4.菜品的相似性检索,使用全局方法")
+
+    similar_content=search_menu_items_with_ids(query="请给我推荐素食系列的菜品",top_k=2)
+
+    print(similar_content)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

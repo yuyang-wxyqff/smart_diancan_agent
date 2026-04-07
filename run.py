@@ -24,14 +24,10 @@ def  main():
     print("=" * 50)
 
     try:
-        uvicorn.run("api.main:app",host="127.0.0.1",port=8000,log_level="info")
         logger.info("🚀 启动uvicorn服务器成功...")
+        uvicorn.run("api.main:app",host="127.0.0.1",port=8000,log_level="info")
     except KeyboardInterrupt as e:
         logger.error(f"🚀 启动uvicorn服务器失败{e}...")
-
-
-
-
 
 
 if  __name__ == "__main__":

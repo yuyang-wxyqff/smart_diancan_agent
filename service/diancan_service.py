@@ -7,8 +7,15 @@
 - get_menu: 调用 get_menu_items_list 函数 获取菜品区域数据的展示
 """
 
+from  tools.amap_tool import  PathInputModel
 
-def get_menu():
-    from tools.db_tool import get_menu_items
-    menu_items_list = get_menu_items()
-    return menu_items_list
+def  get_menu():
+    """获取菜品区域数据的展示"""
+    from  tools.db_tool import  get_menu_items
+    return get_menu_items()
+
+
+def  check_delivery_range(address:str,model:PathInputModel):
+    """获取配送范围展示"""
+    from  tools.amap_tool import check_delivery_range
+    return check_delivery_range(address,model)
