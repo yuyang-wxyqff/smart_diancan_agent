@@ -19,3 +19,10 @@ def  check_delivery_range(address:str,model:PathInputModel):
     """获取配送范围展示"""
     from  tools.amap_tool import check_delivery_range
     return check_delivery_range(address,model)
+
+
+def  smart_chat(user_query:str):
+    """对话接口"""
+    from  agent.assistant import chat_with_assistant
+
+    return chat_with_assistant(user_query)

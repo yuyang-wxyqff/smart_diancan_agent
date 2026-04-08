@@ -6,11 +6,11 @@
 2.2 POST /delivery - 配送查询接口
 2.3 GET /menu/list - 菜品列表接口
 """
-
+from http.client import HTTPException
 
 from  fastapi import  FastAPI
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 
 from tools.amap_tool import PathInputModel
 import  logging
@@ -40,7 +40,18 @@ class MenuListResponse(BaseModel):
     count: int # 菜品数
     message: str # 响应消息提示
 
-
+# 定义对话的请求模型
+class ChatRequest(BaseModel):
+    """智能对话请求"""
+    query: str
+# 定义对话响应模型
+class ChatResponse(BaseModel):
+    """智能对话响应"""
+    success: bool # 成功失败表示
+    query: str # 原始查询内容
+    response: Optional[str] = None # 响应内容
+    recommendation: Optional[str] = None # 推荐内容
+    menu_ids: Optional[List[str]] = None # 推荐的菜品id
 
 
 @app.get("/menu/list", response_model=MenuListResponse)
@@ -136,6 +147,41 @@ async def delivery_endpoint(request: DeliveryRequest):
         )
 
 
+@app.post("/chat", response_model=ChatResponse)
+async def chat_endpoint(request: ChatRequest):
+    """
+    智能对话接口
+
+    接收用户问题，返回智能助手回复
+    """
+    try:
+        from  service.diancan_service import smart_chat
+
+        # 调用智能对话服务
+        result = smart_chat(request.query)
+
+        # 处理不同类型的返回值
+        if isinstance(result, dict) and "recommendation" in result and "menu_ids" in result:
+            # 菜品推荐返回
+            return ChatResponse(
+                success=True,
+                query=request.query,
+                recommendation=result["recommendation"],  #菜品推荐的原因
+                menu_ids=result["menu_ids"]
+            )
+        else:
+            # 普通文本回复
+            return ChatResponse(
+                success=True,
+                query=request.query,
+                response=str(result)
+            )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"智能对话服务失败: {str(e)}"
+        )
 
 
 
