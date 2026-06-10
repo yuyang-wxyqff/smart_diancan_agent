@@ -174,7 +174,7 @@ class   PineconeVectorDB:
 
         try:
            if  not menu_data:
-               from smart_diancan.tools.db_tool import get_all_menu_items
+               from tools.db_tool import get_all_menu_items
                # 0. 清除现有数据
                if clear_existing:
                    self.clear_index_vectors()
